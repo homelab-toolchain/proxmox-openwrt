@@ -12,18 +12,18 @@
 
 This project contains two companion scripts that provision a ready-to-use OpenWrt appliance on a Proxmox VE host:
 
-- `create.sh` creates an OpenWrt LXC container, downloads the requested release directly from [images.linuxcontainers.org](https://images.linuxcontainers.org/), attaches the WAN/LAN bridges, and injects the LXC configuration required for networking.
+- `create.sh` creates an OpenWrt LXC container, downloads the requested release from the `images/` folder of this repository (kept up to date weekly from [images.linuxcontainers.org](https://images.linuxcontainers.org/)), attaches the WAN/LAN bridges, and injects the LXC configuration required for networking.
 - `setup.sh` is executed inside the container to install base packages, open management access from the WAN side, harden IPv4, disable IPv6, and reboot the router once all changes are applied.
 
 Run the scripts directly from GitHub and you will have a clean OpenWrt instance a few moments later—no web clicks or manual configuration required.
 
 ## Features
 
-- Targets any published OpenWrt release (defaults to `24.10`) and automatically pulls the newest build for that release.
+- Targets any OpenWrt release available under `images/` in this repository (defaults to `24.10`), for `amd64` or `arm64`. Images are always fetched from the `main` branch.
 - Creates a Proxmox LXC with predictable naming, storage placement, and ID ranges that can be overridden via parameters.
 - Configures dual veth interfaces so you can map independent WAN/LAN bridges such as `vmbr0` and `vmbr1`.
 - Opens HTTP/SSH management ports on the WAN zone and copies firewall rules that let your upstream network reach devices on the LAN.
-- Migrates the OpenWrt network config to the modern `device` syntax, pins the LAN interface to `eth1`, and sets 10.0.0.0/24 as the default LAN.
+- Migrates the OpenWrt network config to the modern `device` syntax, pins the LAN interface to `nic1`, and sets 10.0.0.0/24 as the default LAN.
 - Disables IPv6 support (including odhcpd) to keep deployments predictable in dual-stack environments.
 
 ## Requirements
@@ -57,12 +57,13 @@ wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/re
 
 | Parameter       | Default              | Required | Description |
 |-----------------|----------------------|----------|-------------|
-| `openWrtVersion`| `24.10`              | No       | OpenWrt release to download from linuxcontainers.org. |
+| `openWrtVersion`| `24.10`              | No       | OpenWrt release to use. Must exist under `images/` in this repository. |
+| `arch`          | `amd64`              | No       | Container architecture: `amd64` or `arm64`. |
 | `lxcId`         | `10000`              | No       | Proxmox LXC numeric ID. Must be unique on the host. |
 | `hostname`      | `openwrt-<version>`  | No       | Hostname assigned to the new container. |
 | `storage`       | `local-lvm`          | No       | Proxmox storage backend used for the container root disk. |
-| `wanInterface`  | `vmbr0`              | No       | Bridge mapped to `eth0` inside the container (WAN). |
-| `lanInterface`  | _(none)_             | Yes      | Bridge mapped to `eth1` inside the container (LAN). |
+| `wanInterface`  | `vmbr0`              | No       | Bridge mapped to `nic0` inside the container (WAN). |
+| `lanInterface`  | _(none)_             | Yes      | Bridge mapped to `nic1` inside the container (LAN). |
 
 All parameters can be chained after `bash -s` as `key=value` pairs in any order.
 
@@ -74,7 +75,7 @@ Once the container is running, `setup.sh` completes the following tasks automati
 2. **Base packages** – Installs `nano`, `curl`, and `ca-certificates` so the image is ready for troubleshooting and HTTPS requests.
 3. **Firewall rules** – Adds explicit WAN rules for HTTP (80) and SSH (22) and a rule that allows traffic from the upstream (WAN) network back into the LAN zone.
 4. **Network migration** – Replaces legacy `ifname` syntax with `device` entries in `/etc/config/network`.
-5. **LAN definition** – Configures `eth1` as a static LAN interface on `10.0.0.1/24` with IPv6 delegation disabled.
+5. **LAN definition** – Configures the LAN interface (`nic1`) as a static LAN interface on `10.0.0.1/24` with IPv6 delegation disabled.
 6. **IPv6 shutdown** – Disables IPv6 on `lan`, `wan`, and `loopback`, removes `network.globals`, stops and disables `odhcpd`, and deletes the default `wan6` interface.
 7. **Final reboot** – Reboots the container so all kernel/network changes are active.
 

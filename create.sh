@@ -45,22 +45,31 @@ HOSTNAME=$(get_parameter_value "hostname" "openwrt-${OPENWRT_VERSION}" "$@")
 STORAGE=$(get_parameter_value "storage" "local-lvm" "$@")
 OPENWRT_WAN_INTERFACE=$(get_parameter_value "wanInterface" "vmbr0" "$@")
 OPENWRT_LAN_INTERFACE=$(get_parameter_value "lanInterface" "" "$@")
+ARCH=$(get_parameter_value "arch" "amd64" "$@")
 # ----------------------------------------------------------------------------------------------------------------------
+
+if [[ "$ARCH" != "amd64" && "$ARCH" != "arm64" ]]; then
+    echo "Error: Parameter 'arch' must be 'amd64' or 'arm64'." >&2
+    exit 1
+fi
 
 # LXC
 INSTALL_FOLDER="/tmp/homelab-toolchain/install/${HOSTNAME}"
 CONFIG_FILE="/etc/pve/lxc/${LXC_ID}.conf"
 
-# Download OpenWrt
-BASE_URL="https://images.linuxcontainers.org/images/openwrt/$OPENWRT_VERSION/amd64/default/"
-LATEST_BUILD=$(curl -sSL "$BASE_URL" | grep -oP '(?<=href=")[^"]+' | sort -r | head -n 1)
+# Download OpenWrt image from this repository
 CONTAINER_FILE="rootfs.tar.xz"
-OPENWRT_DOWNLOAD_LINK="${BASE_URL}${LATEST_BUILD}${CONTAINER_FILE}"
+OPENWRT_DOWNLOAD_LINK="https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/images/${OPENWRT_VERSION}/${ARCH}/${CONTAINER_FILE}"
 rm -rf "$INSTALL_FOLDER" && mkdir -p "$INSTALL_FOLDER"
 cd "$INSTALL_FOLDER" || exit 1
-wget "$OPENWRT_DOWNLOAD_LINK"
+if ! wget -q --show-progress "$OPENWRT_DOWNLOAD_LINK"; then
+    echo "Error: OpenWrt ${OPENWRT_VERSION}/${ARCH} not found in repository." >&2
+    cd "$HOME" || exit 1
+    rm -rf "$INSTALL_FOLDER"
+    exit 1
+fi
 
-pct create "$LXC_ID" ./$CONTAINER_FILE --unprivileged 1 --ostype unmanaged --arch amd64 --hostname "$HOSTNAME" --storage "$STORAGE"
+pct create "$LXC_ID" ./$CONTAINER_FILE --unprivileged 1 --ostype unmanaged --arch "$ARCH" --hostname "$HOSTNAME" --storage "$STORAGE"
 
 echo "Wait until OpenWrt container has been created..."
 sleep 30
@@ -68,8 +77,13 @@ sleep 30
 sed -i '/net0:/d' "$CONFIG_FILE"
 sed -i '/net1:/d' "$CONFIG_FILE"
 
-pct set "$LXC_ID" -net0 name=eth0,bridge="$OPENWRT_WAN_INTERFACE",ip=dhcp,type=veth
-pct set "$LXC_ID" -net1 name=eth1,bridge="$OPENWRT_LAN_INTERFACE",type=veth
+pct set "$LXC_ID" -net0 name=nic0,bridge="$OPENWRT_WAN_INTERFACE",ip=dhcp,type=veth
+pct set "$LXC_ID" -net1 name=nic1,bridge="$OPENWRT_LAN_INTERFACE",type=veth
+
+# The image's default network config binds WAN to eth0. Point it to nic0 before the first boot.
+pct mount "$LXC_ID"
+sed -i 's/eth0/nic0/g' "/var/lib/lxc/${LXC_ID}/rootfs/etc/config/network"
+pct unmount "$LXC_ID"
 
 {
     echo "onboot: 1"
@@ -87,7 +101,8 @@ echo "Wait until OpenWrt container has been started..."
 sleep 30s
 
 if pct exec "$LXC_ID" -- ping -c 1 -W 10 1.1.1.1 > /dev/null 2>&1; then
-    pct exec "$LXC_ID" -- sh -c "wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/setup.sh | ash"
+    # setup.sh hardcodes eth1 for the LAN device; rewrite it to nic1 on the fly
+    pct exec "$LXC_ID" -- sh -c "wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/setup.sh | sed 's/eth1/nic1/g' | ash"
 else
     echo "Check internet connection in container!"
     exit 1

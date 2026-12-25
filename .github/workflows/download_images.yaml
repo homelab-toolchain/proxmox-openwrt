@@ -81,6 +81,38 @@ jobs:
             echo ""
           done
 
+      - name: Update Default Version
+        run: |
+          set -euo pipefail
+
+          # Latest version in images/ that has a non-empty rootfs for every architecture
+          LATEST=""
+          for DIR in $(ls -1 images | sort -V); do
+            if [[ -s "images/$DIR/amd64/rootfs.tar.xz" && -s "images/$DIR/arm64/rootfs.tar.xz" ]]; then
+              LATEST="$DIR"
+            fi
+          done
+
+          if [[ -z "$LATEST" ]]; then
+            echo "!!! ERROR: No complete version found in images/"
+            exit 1
+          fi
+
+          echo ">>> Default OpenWrt version: $LATEST"
+
+          sed -i -E "s/(\"openWrtVersion\" \")[^\"]*(\")/\1${LATEST}\2/" create.sh
+          sed -i -E "s/(\(defaults to \`)[^\`]*(\`\))/\1${LATEST}\2/" README.md
+          sed -i -E "s/(openWrtVersion=)[0-9][^ ]*/\1${LATEST}/" README.md
+          sed -i -E "s/(hostname=openwrt-)[0-9][^ ]*/\1${LATEST}/" README.md
+          sed -i -E "s/^(\| \`openWrtVersion\`\| \`)[^\`]*(\`)/\1${LATEST}\2/" README.md
+
+          # Fail loudly if any replacement did not apply
+          grep -qF "\"openWrtVersion\" \"${LATEST}\"" create.sh
+          grep -qF "(defaults to \`${LATEST}\`)" README.md
+          grep -qF "openWrtVersion=${LATEST}" README.md
+          grep -qF "hostname=openwrt-${LATEST}" README.md
+          grep -qF "| \`openWrtVersion\`| \`${LATEST}\`" README.md
+
       - name: Commit & Push
         run: |
           set -euo pipefail
