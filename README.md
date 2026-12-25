@@ -19,7 +19,7 @@ Run the scripts directly from GitHub and you will have a clean OpenWrt instance 
 
 ## Features
 
-- Targets any OpenWrt release available under `images/` in this repository (defaults to `24.10`), for `amd64` or `arm64`. Images are always fetched from the `main` branch.
+- Targets any OpenWrt release available under `images/` in this repository (defaults to `25.12`), for `amd64` or `arm64`. Images are always fetched from the `main` branch.
 - Creates a Proxmox LXC with predictable naming, storage placement, and ID ranges that can be overridden via parameters.
 - Configures dual veth interfaces so you can map independent WAN/LAN bridges such as `vmbr0` and `vmbr1`.
 - Opens HTTP/SSH management ports on the WAN zone and copies firewall rules that let your upstream network reach devices on the LAN.
@@ -45,9 +45,9 @@ wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/re
 
 ```bash
 wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/create.sh \
-| bash -s openWrtVersion=24.10 \
+| bash -s openWrtVersion=25.12 \
         lxcId=1000 \
-        hostname=openwrt-24.10 \
+        hostname=openwrt-25.12 \
         storage=local-lvm \
         wanInterface=vmbr0 \
         lanInterface=vmbr1
@@ -57,7 +57,7 @@ wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/re
 
 | Parameter       | Default              | Required | Description |
 |-----------------|----------------------|----------|-------------|
-| `openWrtVersion`| `24.10`              | No       | OpenWrt release to use. Must exist under `images/` in this repository. |
+| `openWrtVersion`| `25.12`              | No       | OpenWrt release to use. Must exist under `images/` in this repository. |
 | `arch`          | `amd64`              | No       | Container architecture: `amd64` or `arm64`. |
 | `lxcId`         | `10000`              | No       | Proxmox LXC numeric ID. Must be unique on the host. |
 | `hostname`      | `openwrt-<version>`  | No       | Hostname assigned to the new container. |

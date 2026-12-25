@@ -39,7 +39,7 @@ get_parameter_value(){
 
 # ----------------------------------------------------------------------------------------------------------------------
 # Use Input Parameters. Otherwise, if not present, use default values
-OPENWRT_VERSION=$(get_parameter_value "openWrtVersion" "24.10" "$@")
+OPENWRT_VERSION=$(get_parameter_value "openWrtVersion" "25.12" "$@")
 LXC_ID=$(get_parameter_value "lxcId" "10000" "$@")
 HOSTNAME=$(get_parameter_value "hostname" "openwrt-${OPENWRT_VERSION}" "$@")
 STORAGE=$(get_parameter_value "storage" "local-lvm" "$@")
