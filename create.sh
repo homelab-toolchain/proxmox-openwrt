@@ -46,6 +46,7 @@ STORAGE=$(get_parameter_value "storage" "local-lvm" "$@")
 OPENWRT_WAN_INTERFACE=$(get_parameter_value "wanInterface" "vmbr0" "$@")
 OPENWRT_LAN_INTERFACE=$(get_parameter_value "lanInterface" "" "$@")
 ARCH=$(get_parameter_value "arch" "amd64" "$@")
+DNS=$(get_parameter_value "dns" "9.9.9.9" "$@")
 # ----------------------------------------------------------------------------------------------------------------------
 
 if [[ "$ARCH" != "amd64" && "$ARCH" != "arm64" ]]; then
@@ -101,12 +102,32 @@ echo "Wait until OpenWrt container has been started..."
 sleep 30s
 
 if pct exec "$LXC_ID" -- ping -c 1 -W 10 1.1.1.1 > /dev/null 2>&1; then
+    # Set the DNS server first, otherwise the container cannot resolve the download host
+    echo "Setting DNS server to $DNS..."
+    pct exec "$LXC_ID" -- sh -c "uci set network.wan.peerdns='0'; uci -q delete network.wan.dns; uci add_list network.wan.dns='$DNS'; uci commit network; /etc/init.d/network reload"
+    sleep 5
+
     # setup.sh hardcodes eth1 for the LAN device; rewrite it to nic1 on the fly
-    pct exec "$LXC_ID" -- sh -c "wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/setup.sh | sed 's/eth1/nic1/g' | ash"
+    if ! pct exec "$LXC_ID" -- sh -c "wget -qO /tmp/setup.sh https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/setup.sh && sed -i 's/eth1/nic1/g' /tmp/setup.sh && ash /tmp/setup.sh dns=$DNS"; then
+        echo "Error: setup.sh could not be downloaded or failed!"
+        exit 1
+    fi
 else
     echo "Check internet connection in container!"
     exit 1
 fi
 
 # Finish
+OPENWRT_IP=""
+for _ in $(seq 1 20); do
+    OPENWRT_IP=$(pct exec "$LXC_ID" -- sh -c "ifstatus wan | jsonfilter -e '@[\"ipv4-address\"][0].address'" 2>/dev/null || true)
+    [ -n "$OPENWRT_IP" ] && break
+    sleep 3
+done
+
+if [ -n "$OPENWRT_IP" ]; then
+    echo "You can open GUI in your browser with http://${OPENWRT_IP} without password."
+else
+    echo "Could not determine the OpenWrt IP address. Check the container console or your DHCP leases."
+fi
 echo "Done."

@@ -12,9 +12,36 @@ fi
 # -----------------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------------
+# Set DNS server (parameter: dns=<ip>, default: 9.9.9.9)
+# -----------------------------------------------------------------------------------
+DNS="9.9.9.9"
+for arg in "$@"; do
+    case "$arg" in
+        dns=*) DNS="${arg#dns=}" ;;
+    esac
+done
+
+echo "Setting DNS server to $DNS..."
+uci set network.wan.peerdns='0'
+uci -q delete network.wan.dns
+uci add_list network.wan.dns="$DNS"
+uci commit network
+/etc/init.d/network reload
+sleep 5
+
+if ! nslookup openwrt.org > /dev/null 2>&1; then
+    echo "Warning: DNS lookup failed. Check the DNS server $DNS."
+fi
+# -----------------------------------------------------------------------------------
+
+# -----------------------------------------------------------------------------------
 # Install first packages
 # -----------------------------------------------------------------------------------
-opkg update && opkg install nano curl ca-certificates
+if command -v apk > /dev/null 2>&1; then
+    apk update && apk add nano curl ca-certificates
+else
+    opkg update && opkg install nano curl ca-certificates
+fi
 # -----------------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------------
@@ -56,7 +83,7 @@ sed -i 's/ifname/device/g' /etc/config/network
 # -----------------------------------------------------------------------------------
 uci set network.lan=interface
 uci set network.lan.proto='static'
-uci set network.lan.device='eth1'
+uci set network.lan.device='nic1'
 uci set network.lan.ipaddr='10.0.0.1'
 uci set network.lan.netmask='255.255.255.0'
 uci set network.lan.delegate='0'
@@ -91,7 +118,8 @@ uci commit network
 # -----------------------------------------------------------------------------------
 # Upgrade the system.
 # -----------------------------------------------------------------------------------
-# opkg update && opkg list-upgradable | cut -f 1 -d ' ' | xargs opkg upgrade
+# apk update && apk upgrade
+# (older releases with opkg: opkg update && opkg list-upgradable | cut -f 1 -d ' ' | xargs opkg upgrade)
 # -----------------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------------

@@ -1,5 +1,6 @@
 <h1 align="center">Proxmox OpenWrt</h1>
 <h3 align="center">Automated OpenWrt LXC deployment for Proxmox VE</h3>
+<p align="center">Tested with Proxmox VE 9.3.1</p>
 <p align="center">
 <a href="#">
 <img src="https://img.shields.io/github/last-commit/homelab-toolchain/proxmox-openwrt/main?style=for-the-badge&label=last%20update&display_timestamp=committer"/>
@@ -38,7 +39,7 @@ Run the scripts directly from GitHub and you will have a clean OpenWrt instance 
 
 ```bash
 wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/create.sh \
-| bash -s lanInterface=vmbr10000
+| bash -s lxcId=1000 lanInterface=vmbr1
 ```
 
 ### Full Example with Custom Parameters
@@ -46,11 +47,13 @@ wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/re
 ```bash
 wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/create.sh \
 | bash -s openWrtVersion=25.12 \
+        arch=amd64 \
         lxcId=1000 \
         hostname=openwrt-25.12 \
         storage=local-lvm \
         wanInterface=vmbr0 \
-        lanInterface=vmbr1
+        lanInterface=vmbr1 \
+        dns=9.9.9.9
 ```
 
 ### Argument Reference
@@ -60,10 +63,11 @@ wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/re
 | `openWrtVersion`| `25.12`              | No       | OpenWrt release to use. Must exist under `images/` in this repository. |
 | `arch`          | `amd64`              | No       | Container architecture: `amd64` or `arm64`. |
 | `lxcId`         | `10000`              | No       | Proxmox LXC numeric ID. Must be unique on the host. |
-| `hostname`      | `openwrt-<version>`  | No       | Hostname assigned to the new container. |
+| `hostname`      | `openwrt-25.12`      | No       | Hostname assigned to the new container. |
 | `storage`       | `local-lvm`          | No       | Proxmox storage backend used for the container root disk. |
 | `wanInterface`  | `vmbr0`              | No       | Bridge mapped to `nic0` inside the container (WAN). |
 | `lanInterface`  | _(none)_             | Yes      | Bridge mapped to `nic1` inside the container (LAN). |
+| `dns`           | `9.9.9.9`            | No       | DNS server configured on the WAN interface of the router. |
 
 All parameters can be chained after `bash -s` as `key=value` pairs in any order.
 
@@ -72,12 +76,13 @@ All parameters can be chained after `bash -s` as `key=value` pairs in any order.
 Once the container is running, `setup.sh` completes the following tasks automatically:
 
 1. **Connectivity check** – Ensures the container can reach the internet before proceeding.
-2. **Base packages** – Installs `nano`, `curl`, and `ca-certificates` so the image is ready for troubleshooting and HTTPS requests.
-3. **Firewall rules** – Adds explicit WAN rules for HTTP (80) and SSH (22) and a rule that allows traffic from the upstream (WAN) network back into the LAN zone.
-4. **Network migration** – Replaces legacy `ifname` syntax with `device` entries in `/etc/config/network`.
-5. **LAN definition** – Configures the LAN interface (`nic1`) as a static LAN interface on `10.0.0.1/24` with IPv6 delegation disabled.
-6. **IPv6 shutdown** – Disables IPv6 on `lan`, `wan`, and `loopback`, removes `network.globals`, stops and disables `odhcpd`, and deletes the default `wan6` interface.
-7. **Final reboot** – Reboots the container so all kernel/network changes are active.
+2. **DNS server** – Sets the DNS server (default `9.9.9.9`, configurable via `dns`) on the WAN interface using `uci` and ignores DHCP-provided DNS. `create.sh` applies the same setting before downloading `setup.sh`, so the container can resolve the download host.
+3. **Base packages** – Installs `nano`, `curl`, and `ca-certificates` so the image is ready for troubleshooting and HTTPS requests. Uses `apk` on OpenWrt 25.12 and later, `opkg` on older releases.
+4. **Firewall rules** – Adds explicit WAN rules for HTTP (80) and SSH (22) and a rule that allows traffic from the upstream (WAN) network back into the LAN zone.
+5. **Network migration** – Replaces legacy `ifname` syntax with `device` entries in `/etc/config/network`.
+6. **LAN definition** – Configures the LAN interface (`nic1`) as a static LAN interface on `10.0.0.1/24` with IPv6 delegation disabled.
+7. **IPv6 shutdown** – Disables IPv6 on `lan`, `wan`, and `loopback`, removes `network.globals`, stops and disables `odhcpd`, and deletes the default `wan6` interface.
+8. **Final reboot** – Reboots the container so all kernel/network changes are active.
 
 These opinionated defaults keep the deployment deterministic. Adjust the scripts if you require IPv6, alternate addressing, or different firewall behavior.
 

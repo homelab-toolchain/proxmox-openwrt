@@ -105,6 +105,7 @@ jobs:
           sed -i -E "s/(openWrtVersion=)[0-9][^ ]*/\1${LATEST}/" README.md
           sed -i -E "s/(hostname=openwrt-)[0-9][^ ]*/\1${LATEST}/" README.md
           sed -i -E "s/^(\| \`openWrtVersion\`\| \`)[^\`]*(\`)/\1${LATEST}\2/" README.md
+          sed -i -E "s/^(\| \`hostname\` +\| \`openwrt-)[0-9][^\`]*(\`)/\1${LATEST}\2/" README.md
 
           # Fail loudly if any replacement did not apply
           grep -qF "\"openWrtVersion\" \"${LATEST}\"" create.sh
@@ -112,6 +113,7 @@ jobs:
           grep -qF "openWrtVersion=${LATEST}" README.md
           grep -qF "hostname=openwrt-${LATEST}" README.md
           grep -qF "| \`openWrtVersion\`| \`${LATEST}\`" README.md
+          grep -qE "^\| \`hostname\` +\| \`openwrt-${LATEST}\`" README.md
 
       - name: Commit & Push
         run: |
