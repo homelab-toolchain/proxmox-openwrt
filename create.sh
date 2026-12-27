@@ -102,7 +102,7 @@ pct start "$LXC_ID"
 echo "Wait until OpenWrt container has been started..."
 sleep 30s
 
-if pct exec "$LXC_ID" -- ping -c 1 -W 10 1.1.1.1 > /dev/null 2>&1; then
+if pct exec "$LXC_ID" -- ping -c 1 -W 10 "$DNS" > /dev/null 2>&1; then
     # Set the DNS server first, otherwise the container cannot resolve the download host
     echo "Setting DNS server to $DNS..."
     pct exec "$LXC_ID" -- sh -c "uci set network.wan.peerdns='0'; uci -q delete network.wan.dns; uci add_list network.wan.dns='$DNS'; uci commit network; /etc/init.d/network reload"

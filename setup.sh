@@ -2,17 +2,7 @@
 # shellcheck shell=dash
 
 # -----------------------------------------------------------------------------------
-# Check internet connection
-# -----------------------------------------------------------------------------------
-echo "Checking internet connection..."
-if ! ping -c 1 -W 10 1.1.1.1 > /dev/null 2>&1; then
-    echo "Check the internet connection and try again!"
-    exit 1
-fi
-# -----------------------------------------------------------------------------------
-
-# -----------------------------------------------------------------------------------
-# Set DNS server (parameter: dns=<ip>, default: 9.9.9.9)
+# Check internet connection (pings the DNS server, parameter: dns=<ip>, default: 9.9.9.9)
 # -----------------------------------------------------------------------------------
 DNS="9.9.9.9"
 for arg in "$@"; do
@@ -21,13 +11,30 @@ for arg in "$@"; do
     esac
 done
 
-echo "Setting DNS server to $DNS..."
-uci set network.wan.peerdns='0'
-uci -q delete network.wan.dns
-uci add_list network.wan.dns="$DNS"
-uci commit network
-/etc/init.d/network reload
-sleep 5
+echo "Checking internet connection..."
+if ! ping -c 1 -W 10 "$DNS" > /dev/null 2>&1; then
+    echo "Check the internet connection and try again!"
+    exit 1
+fi
+# -----------------------------------------------------------------------------------
+
+# -----------------------------------------------------------------------------------
+# Set DNS server (parameter: dns=<ip>, default: 9.9.9.9)
+# -----------------------------------------------------------------------------------
+CURRENT_DNS=$(uci -q get network.wan.dns)
+CURRENT_PEERDNS=$(uci -q get network.wan.peerdns)
+
+if [ "$CURRENT_DNS" = "$DNS" ] && [ "$CURRENT_PEERDNS" = "0" ]; then
+    echo "DNS server is already set to $DNS. Skipping."
+else
+    echo "Setting DNS server to $DNS..."
+    uci set network.wan.peerdns='0'
+    uci -q delete network.wan.dns
+    uci add_list network.wan.dns="$DNS"
+    uci commit network
+    /etc/init.d/network reload
+    sleep 5
+fi
 
 if ! nslookup openwrt.org > /dev/null 2>&1; then
     echo "Warning: DNS lookup failed. Check the DNS server $DNS."
@@ -127,15 +134,8 @@ uci commit network
 # -----------------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------------
-# Upgrade the system.
-# -----------------------------------------------------------------------------------
-# apk update && apk upgrade
-# (older releases with opkg: opkg update && opkg list-upgradable | cut -f 1 -d ' ' | xargs opkg upgrade)
-# -----------------------------------------------------------------------------------
-
-# -----------------------------------------------------------------------------------
 # Reboot the system
 # -----------------------------------------------------------------------------------
 echo "Rebooting the system..."
-reboot
+reboot -n
 # -----------------------------------------------------------------------------------
