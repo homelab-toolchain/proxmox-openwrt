@@ -42,12 +42,14 @@ fi
 # -----------------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------------
-# Set LAN IP address (parameter: lanIp=<ip>, default: 10.0.0.1)
+# Set LAN IP address and netmask (parameters: lanIp=<ip>, default: 10.0.0.1; lanNetmask=<mask>, default: 255.255.255.0)
 # -----------------------------------------------------------------------------------
 LAN_IP="10.0.0.1"
+LAN_NETMASK="255.255.255.0"
 for arg in "$@"; do
     case "$arg" in
         lanIp=*) LAN_IP="${arg#lanIp=}" ;;
+        lanNetmask=*) LAN_NETMASK="${arg#lanNetmask=}" ;;
     esac
 done
 # -----------------------------------------------------------------------------------
@@ -103,7 +105,7 @@ uci set network.lan=interface
 uci set network.lan.proto='static'
 uci set network.lan.device='eth0'
 uci set network.lan.ipaddr="$LAN_IP"
-uci set network.lan.netmask='255.255.255.0'
+uci set network.lan.netmask="$LAN_NETMASK"
 uci set network.lan.delegate='0'
 uci commit network
 /etc/init.d/network restart
