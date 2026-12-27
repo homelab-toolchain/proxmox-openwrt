@@ -24,7 +24,7 @@ Run the scripts directly from GitHub and you will have a clean OpenWrt instance 
 - Creates a Proxmox LXC with predictable naming, storage placement, and ID ranges that can be overridden via parameters.
 - Configures dual veth interfaces so you can map independent WAN/LAN bridges such as `vmbr0` and `vmbr1`.
 - Opens HTTP/SSH management ports on the WAN zone and copies firewall rules that let your upstream network reach devices on the LAN.
-- Migrates the OpenWrt network config to the modern `device` syntax, pins the LAN interface to `nic1`, and sets 10.0.0.0/24 as the default LAN.
+- Migrates the OpenWrt network config to the modern `device` syntax, pins the LAN interface to `eth0`, and sets 10.0.0.0/24 as the default LAN.
 - Disables IPv6 support (including odhcpd) to keep deployments predictable in dual-stack environments.
 
 ## Requirements
@@ -65,8 +65,8 @@ wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/re
 | `lxcId`         | `10000`              | No       | Proxmox LXC numeric ID. Must be unique on the host. |
 | `hostname`      | `openwrt-25.12`      | No       | Hostname assigned to the new container. |
 | `storage`       | `local-lvm`          | No       | Proxmox storage backend used for the container root disk. |
-| `wanInterface`  | `vmbr0`              | No       | Bridge mapped to `nic0` inside the container (WAN). |
-| `lanInterface`  | _(none)_             | Yes      | Bridge mapped to `nic1` inside the container (LAN). |
+| `wanInterface`  | `vmbr0`              | No       | Bridge mapped to `eth1` inside the container (WAN). |
+| `lanInterface`  | _(none)_             | Yes      | Bridge mapped to `eth0` inside the container (LAN). |
 | `dns`           | `9.9.9.9`            | No       | DNS server configured on the WAN interface of the router. |
 
 All parameters can be chained after `bash -s` as `key=value` pairs in any order.
@@ -80,7 +80,7 @@ Once the container is running, `setup.sh` completes the following tasks automati
 3. **Base packages** – Installs `nano`, `curl`, and `ca-certificates` so the image is ready for troubleshooting and HTTPS requests. Uses `apk` on OpenWrt 25.12 and later, `opkg` on older releases.
 4. **Firewall rules** – Adds explicit WAN rules for HTTP (80) and SSH (22) and a rule that allows traffic from the upstream (WAN) network back into the LAN zone.
 5. **Network migration** – Replaces legacy `ifname` syntax with `device` entries in `/etc/config/network`.
-6. **LAN definition** – Configures the LAN interface (`nic1`) as a static LAN interface on `10.0.0.1/24` with IPv6 delegation disabled.
+6. **LAN definition** – Configures the LAN interface (`eth0`) as a static LAN interface on `10.0.0.1/24` with IPv6 delegation disabled.
 7. **IPv6 shutdown** – Disables IPv6 on `lan`, `wan`, and `loopback`, removes `network.globals`, stops and disables `odhcpd`, and deletes the default `wan6` interface.
 8. **Final reboot** – Reboots the container so all kernel/network changes are active.
 

@@ -83,7 +83,7 @@ sed -i 's/ifname/device/g' /etc/config/network
 # -----------------------------------------------------------------------------------
 uci set network.lan=interface
 uci set network.lan.proto='static'
-uci set network.lan.device='nic1'
+uci set network.lan.device='eth0'
 uci set network.lan.ipaddr='10.0.0.1'
 uci set network.lan.netmask='255.255.255.0'
 uci set network.lan.delegate='0'

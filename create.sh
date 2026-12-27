@@ -78,12 +78,12 @@ sleep 30
 sed -i '/net0:/d' "$CONFIG_FILE"
 sed -i '/net1:/d' "$CONFIG_FILE"
 
-pct set "$LXC_ID" -net0 name=nic0,bridge="$OPENWRT_WAN_INTERFACE",ip=dhcp,type=veth
-pct set "$LXC_ID" -net1 name=nic1,bridge="$OPENWRT_LAN_INTERFACE",type=veth
+pct set "$LXC_ID" -net0 name=eth0,bridge="$OPENWRT_LAN_INTERFACE",type=veth
+pct set "$LXC_ID" -net1 name=eth1,bridge="$OPENWRT_WAN_INTERFACE",ip=dhcp,type=veth
 
-# The image's default network config binds WAN to eth0. Point it to nic0 before the first boot.
+# The image's default network config binds WAN to eth0. Point it to eth1 before the first boot.
 pct mount "$LXC_ID"
-sed -i 's/eth0/nic0/g' "/var/lib/lxc/${LXC_ID}/rootfs/etc/config/network"
+sed -i 's/eth0/eth1/g' "/var/lib/lxc/${LXC_ID}/rootfs/etc/config/network"
 pct unmount "$LXC_ID"
 
 {
@@ -107,8 +107,7 @@ if pct exec "$LXC_ID" -- ping -c 1 -W 10 1.1.1.1 > /dev/null 2>&1; then
     pct exec "$LXC_ID" -- sh -c "uci set network.wan.peerdns='0'; uci -q delete network.wan.dns; uci add_list network.wan.dns='$DNS'; uci commit network; /etc/init.d/network reload"
     sleep 5
 
-    # setup.sh hardcodes eth1 for the LAN device; rewrite it to nic1 on the fly
-    if ! pct exec "$LXC_ID" -- sh -c "wget -qO /tmp/setup.sh https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/setup.sh && sed -i 's/eth1/nic1/g' /tmp/setup.sh && ash /tmp/setup.sh dns=$DNS"; then
+    if ! pct exec "$LXC_ID" -- sh -c "wget -qO /tmp/setup.sh https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/setup.sh && ash /tmp/setup.sh dns=$DNS"; then
         echo "Error: setup.sh could not be downloaded or failed!"
         exit 1
     fi
