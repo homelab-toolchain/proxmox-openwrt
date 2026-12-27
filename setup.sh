@@ -35,6 +35,17 @@ fi
 # -----------------------------------------------------------------------------------
 
 # -----------------------------------------------------------------------------------
+# Set LAN IP address (parameter: lanIp=<ip>, default: 10.0.0.1)
+# -----------------------------------------------------------------------------------
+LAN_IP="10.0.0.1"
+for arg in "$@"; do
+    case "$arg" in
+        lanIp=*) LAN_IP="${arg#lanIp=}" ;;
+    esac
+done
+# -----------------------------------------------------------------------------------
+
+# -----------------------------------------------------------------------------------
 # Install first packages
 # -----------------------------------------------------------------------------------
 if command -v apk > /dev/null 2>&1; then
@@ -84,7 +95,7 @@ sed -i 's/ifname/device/g' /etc/config/network
 uci set network.lan=interface
 uci set network.lan.proto='static'
 uci set network.lan.device='eth0'
-uci set network.lan.ipaddr='10.0.0.1'
+uci set network.lan.ipaddr="$LAN_IP"
 uci set network.lan.netmask='255.255.255.0'
 uci set network.lan.delegate='0'
 uci commit network

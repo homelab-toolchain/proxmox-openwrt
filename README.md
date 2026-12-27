@@ -24,7 +24,7 @@ Run the scripts directly from GitHub and you will have a clean OpenWrt instance 
 - Creates a Proxmox LXC with predictable naming, storage placement, and ID ranges that can be overridden via parameters.
 - Configures dual veth interfaces so you can map independent WAN/LAN bridges such as `vmbr0` and `vmbr1`.
 - Opens HTTP/SSH management ports on the WAN zone and copies firewall rules that let your upstream network reach devices on the LAN.
-- Migrates the OpenWrt network config to the modern `device` syntax, pins the LAN interface to `eth0`, and sets 10.0.0.0/24 as the default LAN.
+- Migrates the OpenWrt network config to the modern `device` syntax, pins the LAN interface to `eth0`, and sets a /24 LAN (default 10.0.0.0/24, router IP configurable via `lanIp`).
 - Disables IPv6 support (including odhcpd) to keep deployments predictable in dual-stack environments.
 
 ## Requirements
@@ -53,7 +53,8 @@ wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/re
         storage=local-lvm \
         wanInterface=vmbr0 \
         lanInterface=vmbr1 \
-        dns=9.9.9.9
+        dns=9.9.9.9 \
+        lanIp=10.0.0.1
 ```
 
 ### Argument Reference
@@ -68,8 +69,20 @@ wget -qO- https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/re
 | `wanInterface`  | `vmbr0`              | No       | Bridge mapped to `eth1` inside the container (WAN). |
 | `lanInterface`  | _(none)_             | Yes      | Bridge mapped to `eth0` inside the container (LAN). |
 | `dns`           | `9.9.9.9`            | No       | DNS server configured on the WAN interface of the router. |
+| `lanIp`         | `10.0.0.1`           | No       | Static IP address of the router on the LAN interface (netmask `255.255.255.0`). |
 
 All parameters can be chained after `bash -s` as `key=value` pairs in any order.
+
+### Interface naming
+
+OpenWrt conventionally treats the first network device (`eth0`) as the LAN port and the second one (`eth1`) as the WAN port. This project follows that convention, so the container NICs are mapped as follows:
+
+| Container NIC | OpenWrt role | Proxmox bridge parameter |
+|---------------|--------------|--------------------------|
+| `eth0`        | LAN          | `lanInterface`           |
+| `eth1`        | WAN          | `wanInterface`           |
+
+Keep this in mind when you inspect or change `/etc/config/network` inside the container.
 
 ## What the Scripts Configure
 
@@ -80,7 +93,7 @@ Once the container is running, `setup.sh` completes the following tasks automati
 3. **Base packages** – Installs `nano`, `curl`, and `ca-certificates` so the image is ready for troubleshooting and HTTPS requests. Uses `apk` on OpenWrt 25.12 and later, `opkg` on older releases.
 4. **Firewall rules** – Adds explicit WAN rules for HTTP (80) and SSH (22) and a rule that allows traffic from the upstream (WAN) network back into the LAN zone.
 5. **Network migration** – Replaces legacy `ifname` syntax with `device` entries in `/etc/config/network`.
-6. **LAN definition** – Configures the LAN interface (`eth0`) as a static LAN interface on `10.0.0.1/24` with IPv6 delegation disabled.
+6. **LAN definition** – Configures the LAN interface (`eth0`) as a static LAN interface on `<lanIp>/24` (default `10.0.0.1/24`) with IPv6 delegation disabled.
 7. **IPv6 shutdown** – Disables IPv6 on `lan`, `wan`, and `loopback`, removes `network.globals`, stops and disables `odhcpd`, and deletes the default `wan6` interface.
 8. **Final reboot** – Reboots the container so all kernel/network changes are active.
 
@@ -88,14 +101,14 @@ These opinionated defaults keep the deployment deterministic. Adjust the scripts
 
 ## Post-Install Checklist
 
-- **Set an admin password**: OpenWrt ships without one. Log in via SSH or LuCI on `10.0.0.1` and create a secure password immediately.
+- **Set an admin password**: OpenWrt ships without one. Log in via SSH or LuCI on the `lanIp` address (default `10.0.0.1`) and create a secure password immediately.
 - **Double-check bridge wiring**: Confirm that `vmbr0` (WAN) and `vmbr1` (LAN) connect to the networks you expect in Proxmox.
 - **Optional updates**: Uncomment the upgrade block in `setup.sh` if you want the script to update all packages automatically after provisioning.
 
 ## Troubleshooting Tips
 
 - Container cannot reach the internet: verify the WAN bridge has upstream connectivity and that the Proxmox host can resolve DNS.
-- No access to `10.0.0.1`: ensure your LAN bridge is attached to the correct physical or virtual network and that your workstation is on the same segment.
+- No access to the `lanIp` address (default `10.0.0.1`): ensure your LAN bridge is attached to the correct physical or virtual network and that your workstation is on the same segment.
 
 ---
 

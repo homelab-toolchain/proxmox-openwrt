@@ -47,6 +47,7 @@ OPENWRT_WAN_INTERFACE=$(get_parameter_value "wanInterface" "vmbr0" "$@")
 OPENWRT_LAN_INTERFACE=$(get_parameter_value "lanInterface" "" "$@")
 ARCH=$(get_parameter_value "arch" "amd64" "$@")
 DNS=$(get_parameter_value "dns" "9.9.9.9" "$@")
+LAN_IP=$(get_parameter_value "lanIp" "10.0.0.1" "$@")
 # ----------------------------------------------------------------------------------------------------------------------
 
 if [[ "$ARCH" != "amd64" && "$ARCH" != "arm64" ]]; then
@@ -107,7 +108,7 @@ if pct exec "$LXC_ID" -- ping -c 1 -W 10 1.1.1.1 > /dev/null 2>&1; then
     pct exec "$LXC_ID" -- sh -c "uci set network.wan.peerdns='0'; uci -q delete network.wan.dns; uci add_list network.wan.dns='$DNS'; uci commit network; /etc/init.d/network reload"
     sleep 5
 
-    if ! pct exec "$LXC_ID" -- sh -c "wget -qO /tmp/setup.sh https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/setup.sh && ash /tmp/setup.sh dns=$DNS"; then
+    if ! pct exec "$LXC_ID" -- sh -c "wget -qO /tmp/setup.sh https://raw.githubusercontent.com/homelab-toolchain/proxmox-openwrt/refs/heads/main/setup.sh && ash /tmp/setup.sh dns=$DNS lanIp=$LAN_IP"; then
         echo "Error: setup.sh could not be downloaded or failed!"
         exit 1
     fi
