@@ -1,6 +1,6 @@
 <h1 align="center">Proxmox OpenWrt</h1>
 <h3 align="center">Automated OpenWrt LXC deployment for Proxmox VE</h3>
-<p align="center">Tested with Proxmox VE 9.3.1</p>
+<p align="center">Tested with Proxmox VE 9.3.1 and OpenWrt 25.12.7</p>
 <p align="center">
 <a href="#">
 <img src="https://img.shields.io/github/last-commit/homelab-toolchain/proxmox-openwrt/main?style=for-the-badge&label=last%20update&display_timestamp=committer"/>
